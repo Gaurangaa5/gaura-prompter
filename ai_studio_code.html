@@ -1,0 +1,2002 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GauraPrompter — Offline Teleprompter</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='bg' x1='0' y1='0' x2='1' y2='1'><stop offset='0%25' stop-color='%23082257'/><stop offset='100%25' stop-color='%23030e26'/></linearGradient></defs><rect width='100' height='100' rx='22' fill='url(%23bg)'/><polygon points='64,22 78,30 60,30' fill='%230077ff'/><path d='M65,41 L76,41 C82,41 82,53 74,53 L62,53 Z' fill='%230077ff'/><polygon points='61,65 76,65 59,78' fill='%230077ff'/><path d='M57,20 Q33,8 25,24 L15,58 Q12,71 27,71 L45,71 L51,48 L36,48 L34,56 L40,56 L38,62 L28,62 Q23,62 25,55 L33,27 Q35,21 42,24 L46,26 L44,32 L52,32 Z' fill='%23ffffff'/><path d='M30,76 L43,76 L40,85 Q37,91 31,87 Q29,84 30,76 Z' fill='%23ffffff'/><path fill-rule='evenodd' d='M58,21 L66,26 L63,34 L77,34 C89,34 91,60 74,60 L60,60 L54,79 L44,85 Z M66,42 L74,42 C80,42 80,52 73,52 L63,52 Z' fill='%23ffffff'/></svg>" />
+  <style>
+    :root {
+      --color-bg-app: #070709;
+      --color-bg-card: rgba(18, 18, 24, 0.75);
+      --color-bg-input: rgba(30, 30, 42, 0.6);
+      --color-bg-input-focus: rgba(45, 45, 65, 0.8);
+      --color-border: rgba(255, 255, 255, 0.08);
+      --color-border-focus: rgba(0, 102, 255, 0.5);
+
+      --color-accent: #0066ff;
+      --color-accent-hover: #0052cc;
+      --color-accent-glow: rgba(0, 102, 255, 0.3);
+      --color-accent-subtle: rgba(0, 102, 255, 0.1);
+
+      --color-text-primary: #f3f4f6;
+      --color-text-secondary: #9ca3af;
+      --color-text-muted: #6b7280;
+
+      --color-danger: #ef4444;
+      --color-danger-hover: #dc2626;
+      --color-danger-bg: rgba(239, 68, 68, 0.1);
+      --color-danger-border: rgba(239, 68, 68, 0.2);
+
+      --color-success: #10b981;
+      --color-success-bg: rgba(16, 185, 129, 0.1);
+
+      --font-primary: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+      --radius-lg: 16px;
+      --radius-md: 10px;
+      --radius-sm: 6px;
+
+      --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.2);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.3);
+      --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.5);
+
+      --glass-blur: blur(12px);
+      --transition-speed: 0.25s;
+      --transition-bezier: cubic-bezier(0.4, 0, 0.2, 1);
+
+      --cue-color: #ff3b30;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: var(--color-bg-app);
+      color: var(--color-text-primary);
+      font-family: var(--font-primary);
+      font-size: 15px;
+      line-height: 1.5;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.02); }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.25); }
+
+    .hidden { display: none !important; }
+
+    /* LOADING SCREEN */
+    .loading-screen {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: var(--color-bg-app);
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.5s ease, visibility 0.5s ease;
+    }
+
+    .loading-container { text-align: center; width: 280px; }
+
+    .loading-logo {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .logo-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      display: block;
+      filter: drop-shadow(0 0 8px var(--color-accent-glow));
+    }
+
+    .logo-text {
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      background: linear-gradient(135deg, #ffffff, #888888);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .loading-bar-wrapper {
+      width: 100%;
+      height: 4px;
+      background-color: rgba(255, 255, 255, 0.05);
+      border-radius: 2px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+
+    .loading-bar {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, var(--color-accent), #00c6ff);
+      border-radius: 2px;
+      transition: width 0.3s ease;
+    }
+
+    .loading-status { font-size: 0.85rem; color: var(--color-text-secondary); font-weight: 500; }
+
+    /* TOASTS */
+    .toast-container {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 999;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .toast {
+      padding: 12px 20px;
+      background: rgba(18, 18, 24, 0.95);
+      border-left: 4px solid var(--color-accent);
+      color: var(--color-text-primary);
+      border-radius: 6px;
+      box-shadow: var(--shadow-lg);
+      backdrop-filter: var(--glass-blur);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transform: translateY(20px);
+      opacity: 0;
+      pointer-events: auto;
+      animation: toast-in 0.3s var(--transition-bezier) forwards;
+      max-width: 350px;
+    }
+
+    .toast-success { border-left-color: var(--color-success); }
+    .toast-danger { border-left-color: var(--color-danger); }
+    .toast-svg { width: 18px; height: 18px; flex-shrink: 0; }
+    .toast-message { font-size: 0.9rem; font-weight: 500; }
+
+    @keyframes toast-in { to { transform: translateY(0); opacity: 1; } }
+    .toast.fade-out { animation: toast-out 0.3s var(--transition-bezier) forwards; }
+    @keyframes toast-out { to { transform: translateY(-20px); opacity: 0; } }
+
+    /* DASHBOARD */
+    .view { width: 100%; height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+
+    .app-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 32px;
+      background-color: rgba(10, 10, 12, 0.4);
+      border-bottom: 1px solid var(--color-border);
+      backdrop-filter: var(--glass-blur);
+      flex-shrink: 0;
+      height: 72px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 14px; }
+
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background-color: var(--color-accent-subtle);
+      border: 1px solid rgba(0, 102, 255, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .brand-logo svg { width: 100%; height: 100%; display: block; }
+    .brand h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.5px; line-height: 1.1; }
+    .subtitle { font-size: 0.8rem; color: var(--color-text-secondary); }
+    .header-actions { display: flex; gap: 10px; }
+
+    .dashboard-layout {
+      display: flex;
+      flex: 1;
+      padding: 24px;
+      gap: 24px;
+      max-width: 1600px;
+      width: 100%;
+      margin: 0 auto;
+      min-height: 0;
+      height: calc(100vh - 72px);
+      overflow: hidden;
+    }
+
+    .card {
+      background: var(--color-bg-card);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      backdrop-filter: var(--glass-blur);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .card-header {
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--color-border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .card-header h2, .card-header h3 { font-size: 1.05rem; font-weight: 600; letter-spacing: -0.2px; }
+
+    /* EDITOR */
+    .editor-section { flex: 1.6; min-width: 0; height: 100%; display: flex; flex-direction: column; }
+    .editor-meta { display: flex; align-items: center; }
+
+    .autosave-tag {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.75rem;
+      color: var(--color-success);
+      background-color: var(--color-success-bg);
+      padding: 4px 10px;
+      border-radius: 12px;
+      font-weight: 600;
+    }
+
+    .icon-spin { width: 12px; height: 12px; animation: spin 1.5s linear infinite; }
+    @keyframes spin { 100% { transform: rotate(360deg); } }
+
+    .editor-container { flex: 1; padding: 16px; min-height: 0; }
+
+    #scriptEditor {
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      border: none;
+      resize: none;
+      outline: none;
+      color: var(--color-text-primary);
+      font-family: var(--font-primary);
+      font-size: 1.1rem;
+      line-height: 1.6;
+      padding: 8px;
+    }
+
+    #scriptEditor::placeholder { color: var(--color-text-muted); }
+
+    /* SIDEBAR */
+    .sidebar-section { flex: 1; height: 100%; overflow-y: auto; padding-right: 8px; display: block; }
+    .sidebar-section > * { margin-bottom: 24px; }
+    .sidebar-section > *:last-child { margin-bottom: 0; }
+
+    .action-grid { display: flex; flex-direction: column; gap: 12px; }
+    .button-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding: 20px; }
+
+    .stat-box {
+      background-color: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--color-border);
+      padding: 12px;
+      border-radius: var(--radius-md);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .stat-box.span-2 { grid-column: span 2; }
+    .stat-label { font-size: 0.75rem; color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 500; }
+    .stat-value { font-size: 1.15rem; font-weight: 700; color: var(--color-text-primary); }
+
+    .settings-card { display: block; }
+    .settings-content { padding: 24px; display: flex; flex-direction: column; gap: 24px; }
+
+    .settings-group {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      border-bottom: 1px solid var(--color-border);
+      padding-bottom: 20px;
+    }
+    .settings-group:last-child { border-bottom: none; padding-bottom: 0; }
+
+    .settings-group-title { font-size: 0.85rem; color: var(--color-accent); font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; }
+    .setting-item { display: flex; flex-direction: column; gap: 8px; }
+    .setting-item label { font-size: 0.9rem; font-weight: 500; color: var(--color-text-secondary); }
+
+    select {
+      width: 100%;
+      background-color: var(--color-bg-input);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-sm);
+      padding: 10px 14px;
+      color: var(--color-text-primary);
+      font-family: inherit;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color var(--transition-speed), background-color var(--transition-speed);
+      cursor: pointer;
+    }
+
+    select:focus { border-color: var(--color-border-focus); background-color: var(--color-bg-input-focus); }
+
+    .align-btn-group {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      background-color: var(--color-bg-input);
+      padding: 4px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--color-border);
+    }
+
+    .btn-align {
+      background: transparent;
+      border: none;
+      color: var(--color-text-secondary);
+      padding: 8px 0;
+      border-radius: 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color var(--transition-speed), color var(--transition-speed);
+    }
+
+    .btn-align svg { width: 18px; height: 18px; }
+    .btn-align:hover { color: var(--color-text-primary); }
+    .btn-align.active { background-color: var(--color-accent); color: #ffffff; }
+
+    .slider-header { display: flex; justify-content: space-between; align-items: center; }
+
+    .slider-val {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--color-text-primary);
+      background: var(--color-bg-input);
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 6px;
+      background: var(--color-bg-input);
+      border-radius: 3px;
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--color-accent);
+      cursor: pointer;
+      transition: transform var(--transition-speed) ease;
+      box-shadow: 0 0 8px var(--color-accent-glow);
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.15); }
+
+    .color-picker-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .color-picker-wrapper { display: flex; flex-direction: column; gap: 6px; }
+    .sub-label { font-size: 0.8rem !important; color: var(--color-text-muted) !important; }
+
+    .color-picker-input-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--color-bg-input);
+      border: 1px solid var(--color-border);
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+    }
+
+    input[type="color"] {
+      -webkit-appearance: none;
+      border: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      cursor: pointer;
+      background: none;
+    }
+
+    input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+    input[type="color"]::-webkit-color-swatch { border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 50%; }
+    .hex-display { font-size: 0.85rem; font-family: monospace; color: var(--color-text-secondary); }
+
+    .toggle-item { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; }
+    .toggle-label { font-size: 0.9rem; color: var(--color-text-secondary); font-weight: 500; }
+
+    .switch { position: relative; display: inline-block; width: 44px; height: 24px; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+
+    .switch-slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-color: var(--color-bg-input);
+      transition: .3s;
+      border-radius: 24px;
+      border: 1px solid var(--color-border);
+    }
+
+    .switch-slider:before {
+      position: absolute;
+      content: "";
+      height: 16px;
+      width: 16px;
+      left: 3px;
+      bottom: 3px;
+      background-color: var(--color-text-secondary);
+      transition: .3s;
+      border-radius: 50%;
+    }
+
+    input:checked + .switch-slider { background-color: var(--color-accent); border-color: var(--color-accent-hover); }
+    input:checked + .switch-slider:before { transform: translateX(20px); background-color: #ffffff; }
+
+    /* BUTTONS */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-family: inherit;
+      font-weight: 600;
+      font-size: 0.9rem;
+      padding: 10px 18px;
+      border-radius: var(--radius-md);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all var(--transition-speed) var(--transition-bezier);
+      color: #ffffff;
+    }
+
+    .btn-large { padding: 16px 24px; font-size: 1.05rem; }
+    .btn-primary { background-color: var(--color-accent); box-shadow: 0 4px 14px var(--color-accent-glow); }
+    .btn-primary:hover { background-color: var(--color-accent-hover); transform: translateY(-1px); }
+
+    .btn-secondary { background-color: rgba(255, 255, 255, 0.05); border-color: var(--color-border); color: var(--color-text-primary); }
+    .btn-secondary:hover { background-color: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.15); }
+
+    .btn-secondary-icon {
+      background-color: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--color-border);
+      color: var(--color-text-secondary);
+      padding: 10px;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      transition: all var(--transition-speed) ease;
+    }
+
+    .btn-secondary-icon:hover { background-color: rgba(255, 255, 255, 0.1); color: var(--color-text-primary); }
+    .btn-secondary-icon svg { width: 20px; height: 20px; display: block; }
+
+    .btn-danger-outline { background: transparent; border-color: var(--color-danger-border); color: var(--color-danger); }
+    .btn-danger-outline:hover { background-color: var(--color-danger-bg); border-color: var(--color-danger); }
+    .btn-danger { background-color: var(--color-danger); }
+    .btn-danger:hover { background-color: var(--color-danger-hover); }
+    .btn svg { width: 18px; height: 18px; }
+
+    /* PROMPTER VIEWPORT */
+    #prompter {
+      background-color: #000000;
+      position: fixed;
+      top: 0; left: 0;
+      width: 100vw; height: 100vh;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .prompter-progress-wrapper {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 6px;
+      background-color: rgba(255, 255, 255, 0.05);
+      z-index: 103;
+    }
+
+    .prompter-progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--color-accent), #3388ff);
+      transition: width 0.1s linear;
+    }
+
+    .cue-line-overlay {
+      position: absolute;
+      top: 50%; left: 0;
+      width: 100%; height: 0;
+      transform: translateY(-50%);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 102;
+      pointer-events: none;
+      opacity: 1;
+      transition: opacity var(--transition-speed) ease;
+    }
+
+    .cue-arrow-left, .cue-arrow-right {
+      width: 0; height: 0;
+      border-top: 15px solid transparent;
+      border-bottom: 15px solid transparent;
+    }
+
+    .cue-arrow-left { border-left: 20px solid var(--cue-color); margin-left: 10px; }
+    .cue-arrow-right { border-right: 20px solid var(--cue-color); margin-right: 10px; }
+    .cue-line { flex-grow: 1; height: 2px; border-top: 2px dashed rgba(255, 59, 48, 0.35); margin: 0 16px; }
+
+    .prompter-viewport {
+      flex: 1;
+      width: 100%;
+      overflow-y: scroll;
+      overflow-x: hidden;
+      position: relative;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+
+    .prompter-viewport::-webkit-scrollbar { display: none; }
+
+    .prompter-scroller {
+      box-sizing: border-box;
+      padding: 45vh 10% 45vh 10%;
+      min-height: 101%;
+      word-wrap: break-word;
+      white-space: pre-wrap;
+      user-select: none;
+    }
+
+    .text-tiny { font-size: 2rem !important; }
+    .text-small { font-size: 3rem !important; }
+    .text-medium { font-size: 4rem !important; }
+    .text-large { font-size: 5.5rem !important; }
+    .text-xlarge { font-size: 7rem !important; }
+    .text-massive { font-size: 9rem !important; }
+
+    .mirror-x { transform: scaleX(-1); transform-origin: center center; }
+    .mirror-y { transform: scaleY(-1); transform-origin: center center; }
+    .mirror-xy { transform: scale(-1, -1); transform-origin: center center; }
+
+    /* PROMPTER HUD & CONTROLS */
+    .status-overlay {
+      position: absolute;
+      top: 24px; right: 24px;
+      z-index: 103;
+      display: flex;
+      gap: 12px;
+      pointer-events: none;
+      opacity: 1;
+      transition: opacity var(--transition-speed) ease;
+    }
+
+    .hud-card {
+      background: rgba(10, 10, 10, 0.7);
+      backdrop-filter: var(--glass-blur);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 10px 16px;
+      border-radius: var(--radius-md);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .hud-label { font-size: 0.7rem; color: var(--color-text-secondary); text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px; }
+    .hud-value { font-size: 1.1rem; font-weight: 700; color: #ffffff; }
+
+    .prompter-control-bar {
+      position: absolute;
+      bottom: 32px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 104;
+      background: rgba(18, 18, 24, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(20px);
+      padding: 10px 18px;
+      border-radius: 40px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: var(--shadow-lg), 0 0 30px rgba(0, 0, 0, 0.4);
+      opacity: 1;
+      transition: opacity 0.4s ease, transform 0.4s var(--transition-bezier);
+    }
+
+    .prompter-control-bar.fade-out { opacity: 0; pointer-events: none; transform: translate(-50%, 15px); }
+
+    .control-btn {
+      background: transparent;
+      border: none;
+      color: var(--color-text-secondary);
+      width: 44px; height: 44px;
+      border-radius: 50%;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all var(--transition-speed) ease;
+    }
+
+    .control-btn svg { width: 20px; height: 20px; }
+    .control-btn:hover { background-color: rgba(255, 255, 255, 0.08); color: #ffffff; }
+    .control-btn.active { color: var(--color-accent); background-color: var(--color-accent-subtle); }
+
+    .play-btn { background-color: #ffffff; color: #000000; }
+    .play-btn:hover { background-color: #f3f4f6; color: #000000; transform: scale(1.06); }
+    .control-divider { width: 1px; height: 24px; background-color: rgba(255, 255, 255, 0.15); margin: 0 4px; }
+    .icon-hidden { display: none !important; }
+    .icon-visible { display: block !important; }
+
+    .btn-fullscreen-floating {
+      position: absolute;
+      bottom: 32px; right: 32px;
+      z-index: 104;
+      background: rgba(0, 102, 255, 0.9);
+      color: #ffffff;
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-fullscreen-floating:hover { background: var(--color-accent-hover); }
+
+    /* MODALS */
+    .modal {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.3s ease, visibility 0.3s ease;
+    }
+
+    .modal.active { opacity: 1; visibility: visible; }
+    .modal-backdrop { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.65); backdrop-filter: blur(4px); }
+
+    .modal-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 500px;
+      padding: 16px;
+      z-index: 1001;
+      transform: translateY(20px) scale(0.95);
+      transition: transform 0.3s var(--transition-bezier);
+    }
+
+    .modal.active .modal-wrapper { transform: translateY(0) scale(1); }
+
+    .modal-card {
+      background: rgba(20, 20, 26, 0.98);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-header { padding: 20px 24px; border-bottom: 1px solid var(--color-border); display: flex; justify-content: space-between; align-items: center; }
+    .modal-header h3 { font-size: 1.1rem; font-weight: 700; }
+    .modal-close { background: transparent; border: none; font-size: 1.6rem; color: var(--color-text-secondary); cursor: pointer; line-height: 1; transition: color var(--transition-speed) ease; }
+    .modal-close:hover { color: #ffffff; }
+    .modal-body { padding: 24px; max-height: 60vh; overflow-y: auto; }
+    .modal-body p { color: var(--color-text-secondary); font-size: 0.95rem; line-height: 1.6; margin-bottom: 16px; }
+    .modal-body p:last-child { margin-bottom: 0; }
+    .modal-footer { padding: 16px 24px; background-color: rgba(0, 0, 0, 0.2); border-top: 1px solid var(--color-border); display: flex; justify-content: flex-end; gap: 12px; }
+
+    .about-logo { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-bottom: 24px; }
+    .about-logo svg { width: 56px; height: 56px; border-radius: 12px; }
+    .about-logo h4 { font-size: 1.25rem; font-weight: 700; margin-top: 4px; }
+
+    .badge {
+      background-color: var(--color-accent-subtle);
+      color: var(--color-accent);
+      border: 1px solid rgba(0, 102, 255, 0.2);
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+
+    .feature-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+    .feature-tags span { background: rgba(255, 255, 255, 0.03); border: 1px solid var(--color-border); padding: 4px 10px; border-radius: 6px; font-size: 0.8rem; color: var(--color-text-secondary); }
+
+    .shortcuts-list { list-style: none; display: flex; flex-direction: column; gap: 12px; }
+    .shortcuts-list li { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.03); }
+    .shortcuts-list li:last-child { border-bottom: none; }
+    .shortcut-key { background: var(--color-bg-input); border: 1px solid var(--color-border); padding: 4px 10px; border-radius: 4px; font-family: monospace; font-size: 0.85rem; color: #ffffff; min-width: 60px; text-align: center; box-shadow: inset 0 1px 0 rgba(255,255,255,0.05); }
+    .shortcut-desc { font-size: 0.9rem; color: var(--color-text-secondary); text-align: right; flex: 1; padding-left: 20px; }
+
+    @media (max-width: 1024px) {
+      .dashboard-layout { flex-direction: column; overflow-y: auto; height: auto; max-height: none; }
+      .editor-section { min-height: 400px; height: auto; }
+      .sidebar-section { overflow-y: visible; height: auto; }
+    }
+
+    @media (max-width: 640px) {
+      body { overflow-y: auto; }
+      .app-header { padding: 12px 16px; }
+      .dashboard-layout { padding: 12px; gap: 16px; }
+      .card-header { padding: 14px 16px; }
+      .stats-grid { grid-template-columns: repeat(2, 1fr); padding: 14px; }
+      .settings-content { padding: 16px; }
+      .color-picker-row { grid-template-columns: 1fr; }
+      .prompter-control-bar { width: 90%; justify-content: space-around; }
+      .control-btn { width: 38px; height: 38px; }
+      .status-overlay { top: 12px; right: 12px; gap: 6px; }
+      .hud-card { padding: 6px 10px; }
+      .hud-value { font-size: 0.9rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- LOADING SCREEN -->
+  <div id="loadingScreen" class="loading-screen">
+    <div class="loading-container">
+      <div class="loading-logo">
+        <svg class="logo-icon" viewBox="0 0 100 100">
+          <defs><linearGradient id="gpBgLoad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#082257"/><stop offset="100%" stop-color="#030e26"/></linearGradient></defs>
+          <rect width="100" height="100" rx="22" fill="url(#gpBgLoad)"/>
+          <polygon points="64,22 78,30 60,30" fill="#0077ff"/>
+          <path d="M65,41 L76,41 C82,41 82,53 74,53 L62,53 Z" fill="#0077ff"/>
+          <polygon points="61,65 76,65 59,78" fill="#0077ff"/>
+          <path d="M57,20 Q33,8 25,24 L15,58 Q12,71 27,71 L45,71 L51,48 L36,48 L34,56 L40,56 L38,62 L28,62 Q23,62 25,55 L33,27 Q35,21 42,24 L46,26 L44,32 L52,32 Z" fill="#ffffff"/>
+          <path d="M30,76 L43,76 L40,85 Q37,91 31,87 Q29,84 30,76 Z" fill="#ffffff"/>
+          <path fill-rule="evenodd" d="M58,21 L66,26 L63,34 L77,34 C89,34 91,60 74,60 L60,60 L54,79 L44,85 Z M66,42 L74,42 C80,42 80,52 73,52 L63,52 Z" fill="#ffffff"/>
+        </svg>
+        <span class="logo-text">GauraPrompter</span>
+      </div>
+      <div class="loading-bar-wrapper">
+        <div id="loadingBar" class="loading-bar"></div>
+      </div>
+      <p class="loading-status">Initializing Offline Engine...</p>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATIONS -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- MAIN DASHBOARD VIEW -->
+  <div id="dashboard" class="view">
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-logo">
+          <svg viewBox="0 0 100 100">
+            <defs><linearGradient id="gpBgHeader" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#082257"/><stop offset="100%" stop-color="#030e26"/></linearGradient></defs>
+            <rect width="100" height="100" rx="22" fill="url(#gpBgHeader)"/>
+            <polygon points="64,22 78,30 60,30" fill="#0077ff"/>
+            <path d="M65,41 L76,41 C82,41 82,53 74,53 L62,53 Z" fill="#0077ff"/>
+            <polygon points="61,65 76,65 59,78" fill="#0077ff"/>
+            <path d="M57,20 Q33,8 25,24 L15,58 Q12,71 27,71 L45,71 L51,48 L36,48 L34,56 L40,56 L38,62 L28,62 Q23,62 25,55 L33,27 Q35,21 42,24 L46,26 L44,32 L52,32 Z" fill="#ffffff"/>
+            <path d="M30,76 L43,76 L40,85 Q37,91 31,87 Q29,84 30,76 Z" fill="#ffffff"/>
+            <path fill-rule="evenodd" d="M58,21 L66,26 L63,34 L77,34 C89,34 91,60 74,60 L60,60 L54,79 L44,85 Z M66,42 L74,42 C80,42 80,52 73,52 L63,52 Z" fill="#ffffff"/>
+          </svg>
+        </div>
+        <div>
+          <h1>GauraPrompter</h1>
+          <p class="subtitle">Offline Professional Teleprompter</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" id="btnShortcuts" class="btn-secondary-icon" title="Keyboard Shortcuts (?)" aria-label="Keyboard Shortcuts">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="4" width="20" height="16" rx="2" ry="2"></rect>
+            <path d="M6 8h.001M10 8h.001M14 8h.001M18 8h.001M8 12h.001M12 12h.001M16 12h.001M7 16h10"></path>
+          </svg>
+        </button>
+        <button type="button" id="btnAbout" class="btn-secondary-icon" title="About GauraPrompter" aria-label="About GauraPrompter">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="16" x2="12" y2="12"></line>
+            <line x1="12" y1="8" x2="12.01" y2="8"></line>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="dashboard-layout">
+      <section class="editor-section card">
+        <div class="card-header">
+          <h2>Script Editor</h2>
+          <div class="editor-meta">
+            <span id="autosaveIndicator" class="autosave-tag">
+              <svg class="icon-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+              Autosaved
+            </span>
+          </div>
+        </div>
+        <div class="editor-container">
+          <textarea id="scriptEditor" placeholder="Paste or type your presentation script here..."></textarea>
+        </div>
+      </section>
+
+      <aside class="sidebar-section">
+        <div class="action-grid">
+          <button type="button" id="btnStart" class="btn btn-primary btn-large">
+            <svg viewBox="0 0 24 24" fill="currentColor">
+              <polygon points="5 3 19 12 5 21 5 3"></polygon>
+            </svg>
+            Start Prompter
+          </button>
+
+          <div class="button-row">
+            <label class="btn btn-secondary">
+              <input type="file" id="fileImport" accept=".txt,.md,.text" class="hidden" />
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+              Import .txt
+            </label>
+            <button type="button" id="btnExport" class="btn btn-secondary">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              Export .txt
+            </button>
+          </div>
+
+          <div class="button-row">
+            <button type="button" id="btnClear" class="btn btn-danger-outline">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="3 6 5 6 21 6"></polyline>
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+              </svg>
+              Clear Script
+            </button>
+            <button type="button" id="btnReset" class="btn btn-secondary">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="1 4 1 10 7 10"></polyline>
+                <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+              </svg>
+              Reset Settings
+            </button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Script Statistics</h3>
+          </div>
+          <div class="stats-grid">
+            <div class="stat-box">
+              <span class="stat-label">Words</span>
+              <span id="statWords" class="stat-value">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Chars</span>
+              <span id="statChars" class="stat-value">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Paragraphs</span>
+              <span id="statParagraphs" class="stat-value">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Lines</span>
+              <span id="statLines" class="stat-value">0</span>
+            </div>
+            <div class="stat-box span-2">
+              <span class="stat-label">Speak Time (130 wpm)</span>
+              <span id="statSpeakTime" class="stat-value">00:00:00</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Read Time</span>
+              <span id="statReadTime" class="stat-value">00:00:00</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Size</span>
+              <span id="statFileSize" class="stat-value">0 B</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card settings-card">
+          <div class="card-header">
+            <h3>Prompter Configuration</h3>
+          </div>
+          <div class="settings-content">
+            <div class="settings-group">
+              <h4 class="settings-group-title">Typography</h4>
+
+              <div class="setting-item">
+                <label for="selectFontSize">Font Size</label>
+                <select id="selectFontSize">
+                  <option value="tiny">Tiny (2rem)</option>
+                  <option value="small">Small (3rem)</option>
+                  <option value="medium" selected>Medium (4rem)</option>
+                  <option value="large">Large (5.5rem)</option>
+                  <option value="xlarge">Extra Large (7rem)</option>
+                  <option value="massive">Massive (9rem)</option>
+                </select>
+              </div>
+
+              <div class="setting-item">
+                <label for="selectFontFamily">Font Family</label>
+                <select id="selectFontFamily">
+                  <option value="Inter" selected>Inter (Modern Sans)</option>
+                  <option value="system-ui, -apple-system, sans-serif">System UI</option>
+                  <option value="Arial, Helvetica, sans-serif">Arial</option>
+                  <option value="Georgia, serif">Georgia (Serif)</option>
+                  <option value="'Courier New', monospace">Courier New (Mono)</option>
+                </select>
+              </div>
+
+              <div class="setting-item">
+                <label>Text Alignment</label>
+                <div class="align-btn-group">
+                  <button type="button" class="btn-align active" data-align="left" title="Align Left" aria-label="Align Left">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                      <line x1="3" y1="6" x2="21" y2="6"></line>
+                      <line x1="3" y1="12" x2="15" y2="12"></line>
+                      <line x1="3" y1="18" x2="18" y2="18"></line>
+                    </svg>
+                  </button>
+                  <button type="button" class="btn-align" data-align="center" title="Align Center" aria-label="Align Center">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                      <line x1="3" y1="6" x2="21" y2="6"></line>
+                      <line x1="6" y1="12" x2="18" y2="12"></line>
+                      <line x1="4" y1="18" x2="20" y2="18"></line>
+                    </svg>
+                  </button>
+                  <button type="button" class="btn-align" data-align="right" title="Align Right" aria-label="Align Right">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                      <line x1="3" y1="6" x2="21" y2="6"></line>
+                      <line x1="9" y1="12" x2="21" y2="12"></line>
+                      <line x1="6" y1="18" x2="21" y2="18"></line>
+                    </svg>
+                  </button>
+                  <button type="button" class="btn-align" data-align="justify" title="Justify" aria-label="Justify">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                      <line x1="3" y1="6" x2="21" y2="6"></line>
+                      <line x1="3" y1="12" x2="21" y2="12"></line>
+                      <line x1="3" y1="18" x2="21" y2="18"></line>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <div class="setting-item">
+                <div class="slider-header">
+                  <label for="rangeLineSpacing">Line Spacing</label>
+                  <span id="valLineSpacing" class="slider-val">1.5x</span>
+                </div>
+                <input type="range" id="rangeLineSpacing" min="1.0" max="3.0" step="0.1" value="1.5" />
+              </div>
+
+              <div class="setting-item">
+                <div class="slider-header">
+                  <label for="rangeLetterSpacing">Letter Spacing</label>
+                  <span id="valLetterSpacing" class="slider-val">0px</span>
+                </div>
+                <input type="range" id="rangeLetterSpacing" min="-2" max="10" step="0.5" value="0" />
+              </div>
+            </div>
+
+            <div class="settings-group">
+              <h4 class="settings-group-title">Playback &amp; Colors</h4>
+
+              <div class="setting-item">
+                <div class="slider-header">
+                  <label for="rangeScrollSpeed">Scroll Speed</label>
+                  <span id="valScrollSpeed" class="slider-val">5</span>
+                </div>
+                <input type="range" id="rangeScrollSpeed" min="1" max="20" step="1" value="5" />
+              </div>
+
+              <div class="color-picker-row">
+                <div class="color-picker-wrapper">
+                  <label class="sub-label" for="inputTextColor">Text Color</label>
+                  <div class="color-picker-input-group">
+                    <input type="color" id="inputTextColor" value="#ffffff" />
+                    <span id="lblTextColor" class="hex-display">#FFFFFF</span>
+                  </div>
+                </div>
+                <div class="color-picker-wrapper">
+                  <label class="sub-label" for="inputBgColor">Background</label>
+                  <div class="color-picker-input-group">
+                    <input type="color" id="inputBgColor" value="#0a0a0c" />
+                    <span id="lblBgColor" class="hex-display">#0A0A0C</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-group">
+              <h4 class="settings-group-title">Display &amp; Behavior</h4>
+
+              <div class="toggle-item">
+                <span class="toggle-label">Mirror Mode (Horizontal)</span>
+                <label class="switch">
+                  <input type="checkbox" id="chkMirror" />
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+
+              <div class="toggle-item">
+                <span class="toggle-label">Vertical Flip (Glass Rig)</span>
+                <label class="switch">
+                  <input type="checkbox" id="chkVerticalFlip" />
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+
+              <div class="toggle-item">
+                <span class="toggle-label">Show Reading Cue Line</span>
+                <label class="switch">
+                  <input type="checkbox" id="chkCueLine" checked />
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+
+              <div class="toggle-item">
+                <span class="toggle-label">Auto-Hide Controls</span>
+                <label class="switch">
+                  <input type="checkbox" id="chkAutoHideControls" checked />
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+
+              <div class="toggle-item">
+                <span class="toggle-label">Auto-Hide Cursor</span>
+                <label class="switch">
+                  <input type="checkbox" id="chkAutoHideCursor" checked />
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+
+              <div class="toggle-item">
+                <span class="toggle-label">Auto Fullscreen on Start</span>
+                <label class="switch">
+                  <input type="checkbox" id="chkAutoFullscreen" checked />
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+
+              <div class="toggle-item">
+                <span class="toggle-label">Smooth Scroll Engine</span>
+                <label class="switch">
+                  <input type="checkbox" id="chkSmoothScroll" checked />
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- PROMPTER FULLSCREEN VIEWPORT -->
+  <div id="prompter" class="hidden">
+    <div id="progressWrapper" class="prompter-progress-wrapper">
+      <div id="progressBar" class="prompter-progress-bar"></div>
+    </div>
+
+    <div id="cueLineOverlay" class="cue-line-overlay">
+      <div class="cue-arrow-left"></div>
+      <div class="cue-line"></div>
+      <div class="cue-arrow-right"></div>
+    </div>
+
+    <div id="prompterViewport" class="prompter-viewport">
+      <div id="prompterScroller" class="prompter-scroller"></div>
+    </div>
+
+    <div id="statusOverlay" class="status-overlay">
+      <div class="hud-card">
+        <span class="hud-label">Speed</span>
+        <span id="hudSpeed" class="hud-value">5</span>
+      </div>
+      <div class="hud-card">
+        <span class="hud-label">Progress</span>
+        <span id="hudProgress" class="hud-value">0%</span>
+      </div>
+      <div class="hud-card">
+        <span class="hud-label">Remaining</span>
+        <span id="hudRemaining" class="hud-value">00:00</span>
+      </div>
+    </div>
+
+    <div id="prompterControls" class="prompter-control-bar">
+      <button type="button" id="pBtnExit" class="control-btn" title="Exit Prompter (Esc)" aria-label="Exit Prompter">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+
+      <div class="control-divider"></div>
+
+      <button type="button" id="pBtnSlower" class="control-btn" title="Decrease Speed (Down Arrow)" aria-label="Decrease Speed">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+      </button>
+
+      <button type="button" id="pBtnPlayPause" class="control-btn play-btn" title="Play / Pause (Space)" aria-label="Play or Pause">
+        <svg id="playIcon" class="icon-visible" viewBox="0 0 24 24" fill="currentColor">
+          <polygon points="6 4 20 12 6 20 6 4"></polygon>
+        </svg>
+        <svg id="pauseIcon" class="icon-hidden" viewBox="0 0 24 24" fill="currentColor">
+          <rect x="6" y="4" width="4" height="16"></rect>
+          <rect x="14" y="4" width="4" height="16"></rect>
+        </svg>
+      </button>
+
+      <button type="button" id="pBtnFaster" class="control-btn" title="Increase Speed (Up Arrow)" aria-label="Increase Speed">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="12" y1="5" x2="12" y2="19"></line>
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+      </button>
+
+      <button type="button" id="pBtnReset" class="control-btn" title="Reset to Top (R)" aria-label="Reset Position">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="1 4 1 10 7 10"></polyline>
+          <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+        </svg>
+      </button>
+
+      <div class="control-divider"></div>
+
+      <button type="button" id="pBtnMirror" class="control-btn" title="Toggle Horizontal Mirror (M)" aria-label="Toggle Mirror">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="16 3 21 8 16 13"></polyline>
+          <line x1="21" y1="8" x2="9" y2="8"></line>
+          <polyline points="8 21 3 16 8 11"></polyline>
+          <line x1="3" y1="16" x2="15" y2="16"></line>
+        </svg>
+      </button>
+
+      <button type="button" id="pBtnFlip" class="control-btn" title="Toggle Vertical Flip (V)" aria-label="Toggle Vertical Flip">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="17 8 12 3 7 8"></polyline>
+          <polyline points="7 16 12 21 17 16"></polyline>
+          <line x1="12" y1="3" x2="12" y2="21"></line>
+        </svg>
+      </button>
+
+      <button type="button" id="pBtnFullscreen" class="control-btn" title="Toggle Fullscreen (F)" aria-label="Toggle Fullscreen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 3 21 3 21 9"></polyline>
+          <polyline points="9 21 3 21 3 15"></polyline>
+          <line x1="21" y1="3" x2="14" y2="10"></line>
+          <line x1="3" y1="21" x2="10" y2="14"></line>
+        </svg>
+      </button>
+    </div>
+
+    <button type="button" id="btnEnterFullscreenFloating" class="btn btn-fullscreen-floating hidden">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="15 3 21 3 21 9"></polyline>
+        <polyline points="9 21 3 21 3 15"></polyline>
+        <line x1="21" y1="3" x2="14" y2="10"></line>
+        <line x1="3" y1="21" x2="10" y2="14"></line>
+      </svg>
+      Re-enter Fullscreen
+    </button>
+  </div>
+
+  <!-- MODAL: ABOUT -->
+  <div id="modalAbout" class="modal">
+    <div class="modal-backdrop"></div>
+    <div class="modal-wrapper">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3>About GauraPrompter</h3>
+          <button type="button" class="modal-close" aria-label="Close">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div class="about-logo">
+            <svg viewBox="0 0 100 100">
+              <defs><linearGradient id="gpBgModal" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#082257"/><stop offset="100%" stop-color="#030e26"/></linearGradient></defs>
+              <rect width="100" height="100" rx="22" fill="url(#gpBgModal)"/>
+              <polygon points="64,22 78,30 60,30" fill="#0077ff"/>
+              <path d="M65,41 L76,41 C82,41 82,53 74,53 L62,53 Z" fill="#0077ff"/>
+              <polygon points="61,65 76,65 59,78" fill="#0077ff"/>
+              <path d="M57,20 Q33,8 25,24 L15,58 Q12,71 27,71 L45,71 L51,48 L36,48 L34,56 L40,56 L38,62 L28,62 Q23,62 25,55 L33,27 Q35,21 42,24 L46,26 L44,32 L52,32 Z" fill="#ffffff"/>
+              <path d="M30,76 L43,76 L40,85 Q37,91 31,87 Q29,84 30,76 Z" fill="#ffffff"/>
+              <path fill-rule="evenodd" d="M58,21 L66,26 L63,34 L77,34 C89,34 91,60 74,60 L60,60 L54,79 L44,85 Z M66,42 L74,42 C80,42 80,52 73,52 L63,52 Z" fill="#ffffff"/>
+            </svg>
+            <h4>GauraPrompter</h4>
+            <span class="badge">v2.0 • 100% Offline</span>
+          </div>
+          <p>GauraPrompter is a lightweight, high-precision teleprompter inspired by CuePrompter, engineered to run completely offline inside your local browser with zero external server dependencies.</p>
+          <div class="feature-tags">
+            <span>Offline-First</span>
+            <span>Autosave</span>
+            <span>60fps Sub-Pixel Scroll</span>
+            <span>Glass Rig Mirroring</span>
+            <span>Keyboard Hotkeys</span>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-primary modal-close-btn">Got it</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: KEYBOARD SHORTCUTS -->
+  <div id="modalShortcuts" class="modal">
+    <div class="modal-backdrop"></div>
+    <div class="modal-wrapper">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3>Keyboard Shortcuts</h3>
+          <button type="button" class="modal-close" aria-label="Close">&times;</button>
+        </div>
+        <div class="modal-body">
+          <ul class="shortcuts-list">
+            <li><span class="shortcut-key">Space</span><span class="shortcut-desc">Play / Pause scrolling</span></li>
+            <li><span class="shortcut-key">↑ / ↓</span><span class="shortcut-desc">Increase / Decrease scroll speed</span></li>
+            <li><span class="shortcut-key">← / →</span><span class="shortcut-desc">Nudge scroll position up / down</span></li>
+            <li><span class="shortcut-key">M</span><span class="shortcut-desc">Toggle horizontal mirror mode</span></li>
+            <li><span class="shortcut-key">V</span><span class="shortcut-desc">Toggle vertical flip (glass rig)</span></li>
+            <li><span class="shortcut-key">F</span><span class="shortcut-desc">Toggle fullscreen</span></li>
+            <li><span class="shortcut-key">H</span><span class="shortcut-desc">Toggle auto-hide controls</span></li>
+            <li><span class="shortcut-key">R</span><span class="shortcut-desc">Reset scroll position to top</span></li>
+            <li><span class="shortcut-key">Esc</span><span class="shortcut-desc">Exit prompter back to dashboard</span></li>
+          </ul>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-primary modal-close-btn">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIRM CLEAR -->
+  <div id="modalConfirmClear" class="modal">
+    <div class="modal-backdrop"></div>
+    <div class="modal-wrapper">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3>Clear Script?</h3>
+          <button type="button" class="modal-close" aria-label="Close">&times;</button>
+        </div>
+        <div class="modal-body">
+          <p>Are you sure you want to clear the entire script editor? This action cannot be undone unless you have exported a backup.</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary modal-close-btn">Cancel</button>
+          <button type="button" id="btnConfirmClearAction" class="btn btn-danger">Clear Script</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIRM RESET SETTINGS -->
+  <div id="modalConfirmReset" class="modal">
+    <div class="modal-backdrop"></div>
+    <div class="modal-wrapper">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3>Reset Settings?</h3>
+          <button type="button" class="modal-close" aria-label="Close">&times;</button>
+        </div>
+        <div class="modal-body">
+          <p>This will restore all font, color, speed, and display configurations back to their factory defaults. Your script text will remain untouched.</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary modal-close-btn">Cancel</button>
+          <button type="button" id="btnConfirmResetAction" class="btn btn-danger">Reset Defaults</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const State = {
+      scriptText: '',
+      isPlaying: false,
+      scrollSpeed: 5,
+      currentScrollY: 0,
+      lastFrameTime: 0,
+      animationFrameId: null,
+      lastMouseMoveTime: 0,
+      isControlsVisible: true,
+      isCursorVisible: true,
+      isManualDragging: false,
+      dragStartY: 0,
+      dragStartScrollTop: 0,
+      settings: {
+        fontSize: 'medium',
+        fontFamily: 'Inter',
+        alignment: 'left',
+        lineSpacing: 1.5,
+        letterSpacing: 0,
+        textColor: '#ffffff',
+        backgroundHex: '#0a0a0c',
+        mirrorMode: false,
+        verticalFlip: false,
+        showCueLine: true,
+        autoHideControls: true,
+        autoHideCursor: true,
+        autoFullscreen: true,
+        smoothScroll: true
+      }
+    };
+
+    const DEFAULT_SCRIPT = `Welcome to GauraPrompter v2!
+
+This is a professional-grade, offline-first teleprompter built for maximum frame rate stability, security, and performance.
+
+HOW TO USE THIS APP:
+1. Paste or edit your presentation script in this editor.
+2. Adjust your configuration on the right-hand panel (font choices, text alignments, line spacing, mirroring, and system speeds).
+3. Click "Start Prompter" or press Spacebar to enter prompter view.
+4. Use standard hotkeys to easily control playback during live recordings.
+
+KEYBOARD CONTROL HIGHLIGHTS:
+• SPACEBAR: Play or Pause the scrolling engine
+• ARROW UP / DOWN: Speed up or slow down
+• ESCAPE: Instantly return to the editor dashboard
+• KEY "M": Toggle Mirror Mode (for professional beam-splitter physical glass rigs)
+• KEY "F": Toggle Fullscreen
+
+All of your configurations, themes, script modifications, and alignments are continuously saved automatically to your browser's offline local memory space. Go ahead, clear this text, write your script, and start filming!`;
+
+    const DOM = {
+      loadingScreen: document.getElementById('loadingScreen'),
+      loadingBar: document.getElementById('loadingBar'),
+      toastContainer: document.getElementById('toastContainer'),
+      dashboard: document.getElementById('dashboard'),
+      prompter: document.getElementById('prompter'),
+      scriptEditor: document.getElementById('scriptEditor'),
+      btnAbout: document.getElementById('btnAbout'),
+      btnShortcuts: document.getElementById('btnShortcuts'),
+      btnStart: document.getElementById('btnStart'),
+      btnExport: document.getElementById('btnExport'),
+      btnClear: document.getElementById('btnClear'),
+      btnReset: document.getElementById('btnReset'),
+      fileImport: document.getElementById('fileImport'),
+      btnConfirmClearAction: document.getElementById('btnConfirmClearAction'),
+      btnConfirmResetAction: document.getElementById('btnConfirmResetAction'),
+      btnEnterFullscreenFloating: document.getElementById('btnEnterFullscreenFloating'),
+      autosaveIndicator: document.getElementById('autosaveIndicator'),
+      statWords: document.getElementById('statWords'),
+      statChars: document.getElementById('statChars'),
+      statParagraphs: document.getElementById('statParagraphs'),
+      statLines: document.getElementById('statLines'),
+      statSpeakTime: document.getElementById('statSpeakTime'),
+      statReadTime: document.getElementById('statReadTime'),
+      statFileSize: document.getElementById('statFileSize'),
+      selectFontSize: document.getElementById('selectFontSize'),
+      selectFontFamily: document.getElementById('selectFontFamily'),
+      alignButtons: document.querySelectorAll('.btn-align'),
+      rangeLineSpacing: document.getElementById('rangeLineSpacing'),
+      valLineSpacing: document.getElementById('valLineSpacing'),
+      rangeLetterSpacing: document.getElementById('rangeLetterSpacing'),
+      valLetterSpacing: document.getElementById('valLetterSpacing'),
+      rangeScrollSpeed: document.getElementById('rangeScrollSpeed'),
+      valScrollSpeed: document.getElementById('valScrollSpeed'),
+      inputTextColor: document.getElementById('inputTextColor'),
+      lblTextColor: document.getElementById('lblTextColor'),
+      inputBgColor: document.getElementById('inputBgColor'),
+      lblBgColor: document.getElementById('lblBgColor'),
+      chkMirror: document.getElementById('chkMirror'),
+      chkVerticalFlip: document.getElementById('chkVerticalFlip'),
+      chkCueLine: document.getElementById('chkCueLine'),
+      chkAutoHideControls: document.getElementById('chkAutoHideControls'),
+      chkAutoHideCursor: document.getElementById('chkAutoHideCursor'),
+      chkAutoFullscreen: document.getElementById('chkAutoFullscreen'),
+      chkSmoothScroll: document.getElementById('chkSmoothScroll'),
+      progressWrapper: document.getElementById('progressWrapper'),
+      progressBar: document.getElementById('progressBar'),
+      cueLineOverlay: document.getElementById('cueLineOverlay'),
+      prompterViewport: document.getElementById('prompterViewport'),
+      prompterScroller: document.getElementById('prompterScroller'),
+      statusOverlay: document.getElementById('statusOverlay'),
+      prompterControls: document.getElementById('prompterControls'),
+      pBtnExit: document.getElementById('pBtnExit'),
+      pBtnSlower: document.getElementById('pBtnSlower'),
+      pBtnPlayPause: document.getElementById('pBtnPlayPause'),
+      pBtnFaster: document.getElementById('pBtnFaster'),
+      pBtnReset: document.getElementById('pBtnReset'),
+      pBtnMirror: document.getElementById('pBtnMirror'),
+      pBtnFlip: document.getElementById('pBtnFlip'),
+      pBtnFullscreen: document.getElementById('pBtnFullscreen'),
+      playIcon: document.getElementById('playIcon'),
+      pauseIcon: document.getElementById('pauseIcon'),
+      hudSpeed: document.getElementById('hudSpeed'),
+      hudProgress: document.getElementById('hudProgress'),
+      hudRemaining: document.getElementById('hudRemaining'),
+      modalAbout: document.getElementById('modalAbout'),
+      modalShortcuts: document.getElementById('modalShortcuts'),
+      modalConfirmClear: document.getElementById('modalConfirmClear'),
+      modalConfirmReset: document.getElementById('modalConfirmReset')
+    };
+
+    const Storage = {
+      saveAll() {
+        localStorage.setItem('gp_script_text', State.scriptText);
+        localStorage.setItem('gp_settings', JSON.stringify(State.settings));
+        localStorage.setItem('gp_scroll_speed', State.scrollSpeed.toString());
+      },
+      loadAll() {
+        const savedText = localStorage.getItem('gp_script_text');
+        State.scriptText = savedText !== null ? savedText : DEFAULT_SCRIPT;
+        DOM.scriptEditor.value = State.scriptText;
+
+        const savedSpeed = localStorage.getItem('gp_scroll_speed');
+        if (savedSpeed !== null) State.scrollSpeed = parseInt(savedSpeed, 10);
+
+        const savedSettings = localStorage.getItem('gp_settings');
+        if (savedSettings !== null) {
+          try {
+            State.settings = { ...State.settings, ...JSON.parse(savedSettings) };
+          } catch (e) {
+            console.error("Failed to parse settings. Reverting to defaults.", e);
+          }
+        }
+      }
+    };
+
+    const Toast = {
+      show(message, type = 'info') {
+        const toast = document.createElement('div');
+        toast.className = `toast toast-${type}`;
+        let svgIcon = '';
+        if (type === 'success') {
+          svgIcon = `<svg class="toast-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+        } else if (type === 'danger') {
+          svgIcon = `<svg class="toast-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>`;
+        } else {
+          svgIcon = `<svg class="toast-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>`;
+        }
+        toast.innerHTML = `${svgIcon}<span class="toast-message">${message}</span>`;
+        DOM.toastContainer.appendChild(toast);
+        setTimeout(() => {
+          toast.classList.add('fade-out');
+          toast.addEventListener('animationend', () => toast.remove());
+        }, 3200);
+      }
+    };
+
+    const StatsEngine = {
+      update() {
+        const text = State.scriptText || '';
+        const wordsArray = text.trim().split(/\s+/).filter(word => word.length > 0);
+        const wordCount = wordsArray.length;
+        const charCount = text.length;
+        const paragraphsArray = text.split(/\n\s*\n/).filter(p => p.trim().length > 0);
+        const paragraphCount = paragraphsArray.length;
+        const lineCount = text === '' ? 0 : text.split('\n').length;
+        const speakingSeconds = Math.round((wordCount / 130) * 60);
+        const readingSeconds = Math.round((wordCount / 200) * 60);
+        const fileBytes = new Blob([text]).size;
+
+        DOM.statWords.textContent = wordCount.toLocaleString();
+        DOM.statChars.textContent = charCount.toLocaleString();
+        DOM.statParagraphs.textContent = paragraphCount.toLocaleString();
+        DOM.statLines.textContent = lineCount.toLocaleString();
+        DOM.statSpeakTime.textContent = this.formatTime(speakingSeconds);
+        DOM.statReadTime.textContent = this.formatTime(readingSeconds);
+        DOM.statFileSize.textContent = this.formatBytes(fileBytes);
+      },
+      formatTime(totalSeconds) {
+        const hrs = Math.floor(totalSeconds / 3600);
+        const mins = Math.floor((totalSeconds % 3600) / 60);
+        const secs = totalSeconds % 60;
+        return `${hrs.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+      },
+      formatBytes(bytes) {
+        if (bytes === 0) return '0 B';
+        const k = 1024;
+        const sizes = ['B', 'KB', 'MB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+      }
+    };
+
+    const Modals = {
+      open(modalElement) { modalElement.classList.add('active'); },
+      close(modalElement) { modalElement.classList.remove('active'); },
+      initEvents() {
+        const self = this;
+        document.querySelectorAll('.modal').forEach(modal => {
+          const closeTrigger = modal.querySelector('.modal-close');
+          if (closeTrigger) closeTrigger.addEventListener('click', () => self.close(modal));
+          modal.querySelectorAll('.modal-close-btn').forEach(btn => btn.addEventListener('click', () => self.close(modal)));
+          const backdrop = modal.querySelector('.modal-backdrop');
+          if (backdrop) backdrop.addEventListener('click', () => self.close(modal));
+        });
+      }
+    };
+
+    const FileSystem = {
+      importFile(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          State.scriptText = e.target.result;
+          DOM.scriptEditor.value = State.scriptText;
+          StatsEngine.update();
+          Storage.saveAll();
+          Toast.show('Script imported successfully.', 'success');
+          DOM.fileImport.value = '';
+        };
+        reader.onerror = function() { Toast.show('Error reading the imported file.', 'danger'); };
+        reader.readAsText(file);
+      },
+      exportFile() {
+        const text = State.scriptText;
+        if (!text.trim()) {
+          Toast.show('Workspace is empty. Write a script before exporting.', 'danger');
+          return;
+        }
+        const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const tempLink = document.createElement('a');
+        tempLink.href = url;
+        tempLink.download = `GauraPrompter_Script_${new Date().toISOString().slice(0,10)}.txt`;
+        document.body.appendChild(tempLink);
+        tempLink.click();
+        document.body.removeChild(tempLink);
+        URL.revokeObjectURL(url);
+        Toast.show('Script exported to local downloads.', 'success');
+      }
+    };
+
+    const ScrollEngine = {
+      init() { this.updateTransformStates(); },
+      start() {
+        if (State.isPlaying) return;
+        State.isPlaying = true;
+        State.lastFrameTime = performance.now();
+        DOM.playIcon.className = 'icon-hidden';
+        DOM.pauseIcon.className = 'icon-visible';
+        DOM.pBtnPlayPause.classList.add('active');
+        State.animationFrameId = requestAnimationFrame((t) => this.loop(t));
+      },
+      pause() {
+        if (!State.isPlaying) return;
+        State.isPlaying = false;
+        if (State.animationFrameId) cancelAnimationFrame(State.animationFrameId);
+        DOM.playIcon.className = 'icon-visible';
+        DOM.pauseIcon.className = 'icon-hidden';
+        DOM.pBtnPlayPause.classList.remove('active');
+      },
+      toggle() { State.isPlaying ? this.pause() : this.start(); },
+      resetPosition() {
+        State.currentScrollY = 0;
+        DOM.prompterViewport.scrollTop = 0;
+        this.updateProgressHUD();
+      },
+      adjustSpeed(amount) {
+        const oldSpeed = State.scrollSpeed;
+        State.scrollSpeed = Math.max(1, Math.min(20, State.scrollSpeed + amount));
+        if (oldSpeed !== State.scrollSpeed) {
+          DOM.rangeScrollSpeed.value = State.scrollSpeed;
+          DOM.valScrollSpeed.textContent = State.scrollSpeed;
+          DOM.hudSpeed.textContent = State.scrollSpeed;
+          Storage.saveAll();
+          Toast.show(`Scroll Speed set to ${State.scrollSpeed}`);
+        }
+      },
+      loop(timestamp) {
+        if (!State.isPlaying) return;
+        let dt = (timestamp - State.lastFrameTime) / 1000;
+        if (dt > 0.1) dt = 0.1;
+        State.lastFrameTime = timestamp;
+
+        const viewport = DOM.prompterViewport;
+        const maxScroll = viewport.scrollHeight - viewport.clientHeight;
+        if (State.currentScrollY >= maxScroll) {
+          this.pause();
+          State.currentScrollY = maxScroll;
+          viewport.scrollTop = maxScroll;
+          this.updateProgressHUD();
+          return;
+        }
+        if (!State.isManualDragging) {
+          const pixelsPerSecond = 15 + (Math.pow(State.scrollSpeed, 1.8) * 1.5);
+          State.currentScrollY += pixelsPerSecond * dt;
+          viewport.scrollTop = Math.floor(State.currentScrollY);
+        } else {
+          State.currentScrollY = viewport.scrollTop;
+        }
+        this.updateProgressHUD();
+        State.animationFrameId = requestAnimationFrame((t) => this.loop(t));
+      },
+      updateProgressHUD() {
+        const viewport = DOM.prompterViewport;
+        const maxScroll = viewport.scrollHeight - viewport.clientHeight;
+        let progressPercent = 0;
+        if (maxScroll > 0) progressPercent = Math.min(100, Math.max(0, Math.round((viewport.scrollTop / maxScroll) * 100)));
+        DOM.progressBar.style.width = `${progressPercent}%`;
+        DOM.hudProgress.textContent = `${progressPercent}%`;
+        const remainingSeconds = this.estimateRemainingTime(viewport, maxScroll);
+        DOM.hudRemaining.textContent = StatsEngine.formatTime(remainingSeconds).substring(3);
+      },
+      estimateRemainingTime(viewport, maxScroll) {
+        const remainingScroll = maxScroll - viewport.scrollTop;
+        if (remainingScroll <= 0) return 0;
+        const pixelsPerSecond = 15 + (Math.pow(State.scrollSpeed, 1.8) * 1.5);
+        return Math.max(0, Math.round(remainingScroll / pixelsPerSecond));
+      },
+      updateTransformStates() {
+        const scroller = DOM.prompterScroller;
+        scroller.classList.remove('mirror-x', 'mirror-y', 'mirror-xy');
+        const mirror = State.settings.mirrorMode;
+        const vFlip = State.settings.verticalFlip;
+        if (mirror && vFlip) scroller.classList.add('mirror-xy');
+        else if (mirror) scroller.classList.add('mirror-x');
+        else if (vFlip) scroller.classList.add('mirror-y');
+      }
+    };
+
+    const FullscreenController = {
+      toggle() {
+        if (!document.fullscreenElement) {
+          DOM.prompter.requestFullscreen()
+            .then(() => DOM.btnEnterFullscreenFloating.classList.add('hidden'))
+            .catch(() => Toast.show('Fullscreen request denied by browser security layers.', 'danger'));
+        } else {
+          document.exitFullscreen();
+        }
+      },
+      handleStateChange() {
+        const isCurrentlyFullscreen = !!document.fullscreenElement;
+        if (isCurrentlyFullscreen) {
+          DOM.pBtnFullscreen.classList.add('active');
+          DOM.btnEnterFullscreenFloating.classList.add('hidden');
+        } else {
+          DOM.pBtnFullscreen.classList.remove('active');
+          if (!DOM.prompter.classList.contains('hidden')) DOM.btnEnterFullscreenFloating.classList.remove('hidden');
+        }
+      }
+    };
+
+    const UI = {
+      init() {
+        Storage.loadAll();
+        this.hydrateUIControls();
+        StatsEngine.update();
+      },
+      hydrateUIControls() {
+        DOM.selectFontSize.value = State.settings.fontSize;
+        DOM.selectFontFamily.value = State.settings.fontFamily;
+        DOM.alignButtons.forEach(btn => btn.classList.toggle('active', btn.dataset.align === State.settings.alignment));
+        DOM.rangeLineSpacing.value = State.settings.lineSpacing;
+        DOM.valLineSpacing.textContent = `${State.settings.lineSpacing}x`;
+        DOM.rangeLetterSpacing.value = State.settings.letterSpacing;
+        DOM.valLetterSpacing.textContent = `${State.settings.letterSpacing}px`;
+        DOM.rangeScrollSpeed.value = State.scrollSpeed;
+        DOM.valScrollSpeed.textContent = State.scrollSpeed;
+        DOM.hudSpeed.textContent = State.scrollSpeed;
+        DOM.inputTextColor.value = State.settings.textColor;
+        DOM.lblTextColor.textContent = State.settings.textColor.toUpperCase();
+        DOM.inputBgColor.value = State.settings.backgroundHex;
+        DOM.lblBgColor.textContent = State.settings.backgroundHex.toUpperCase();
+        DOM.chkMirror.checked = State.settings.mirrorMode;
+        DOM.chkVerticalFlip.checked = State.settings.verticalFlip;
+        DOM.chkCueLine.checked = State.settings.showCueLine;
+        DOM.chkAutoHideControls.checked = State.settings.autoHideControls;
+        DOM.chkAutoHideCursor.checked = State.settings.autoHideCursor;
+        DOM.chkAutoFullscreen.checked = State.settings.autoFullscreen;
+        DOM.chkSmoothScroll.checked = State.settings.smoothScroll;
+      },
+      applyAllCurrentStyles() {
+        const scroller = DOM.prompterScroller;
+        scroller.classList.remove('text-tiny', 'text-small', 'text-medium', 'text-large', 'text-xlarge', 'text-massive');
+        scroller.classList.add(`text-${State.settings.fontSize}`);
+        scroller.style.fontFamily = State.settings.fontFamily;
+        scroller.style.textAlign = State.settings.alignment;
+        scroller.style.lineHeight = State.settings.lineSpacing;
+        scroller.style.letterSpacing = `${State.settings.letterSpacing}px`;
+        DOM.prompter.style.backgroundColor = State.settings.backgroundHex;
+        scroller.style.color = State.settings.textColor;
+        ScrollEngine.updateTransformStates();
+        DOM.cueLineOverlay.style.display = State.settings.showCueLine ? 'flex' : 'none';
+      },
+      enterPrompterView() {
+        const cleanText = State.scriptText.trim();
+        if (!cleanText) {
+          Toast.show('Please write or import a script first.', 'danger');
+          return;
+        }
+        const escapeHtml = (str) => str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        DOM.prompterScroller.innerHTML = cleanText.split('\n').map(line => line.trim() === '' ? '<br>' : `<div>${escapeHtml(line)}</div>`).join('');
+        this.applyAllCurrentStyles();
+        DOM.dashboard.classList.add('hidden');
+        DOM.prompter.classList.remove('hidden');
+        ScrollEngine.resetPosition();
+        if (State.settings.autoFullscreen) FullscreenController.toggle();
+        State.lastMouseMoveTime = performance.now();
+        this.showCursorAndControls();
+        Toast.show('Prompter Mode activated.', 'success');
+      },
+      exitPrompterView() {
+        ScrollEngine.pause();
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        DOM.prompter.classList.add('hidden');
+        DOM.dashboard.classList.remove('hidden');
+        document.body.style.cursor = 'default';
+        Toast.show('Returned to script editor.');
+      },
+      showCursorAndControls() {
+        State.isControlsVisible = true;
+        State.isCursorVisible = true;
+        DOM.prompterControls.classList.remove('fade-out');
+        DOM.statusOverlay.style.opacity = '1';
+        DOM.cueLineOverlay.style.opacity = '1';
+        document.body.style.cursor = 'default';
+      },
+      hideCursorAndControls() {
+        if (!State.isPlaying) return;
+        if (State.settings.autoHideControls) {
+          State.isControlsVisible = false;
+          DOM.prompterControls.classList.add('fade-out');
+          DOM.statusOverlay.style.opacity = '0';
+        }
+        if (State.settings.autoHideCursor) {
+          State.isCursorVisible = false;
+          document.body.style.cursor = 'none';
+        }
+      },
+      handleMouseMovePrompter() {
+        this.showCursorAndControls();
+        clearTimeout(this.mouseMoveTimeout);
+        this.mouseMoveTimeout = setTimeout(() => this.hideCursorAndControls(), 2000);
+      }
+    };
+
+    const Keyboard = {
+      init() { window.addEventListener('keydown', (e) => this.handleKeyDown(e)); },
+      handleKeyDown(event) {
+        const activeEl = document.activeElement;
+        const isTyping = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.isContentEditable);
+        if (isTyping && event.key !== 'Escape') return;
+        const key = event.key.toLowerCase();
+        const inPrompter = !DOM.prompter.classList.contains('hidden');
+
+        if (inPrompter) {
+          switch (event.key) {
+            case ' ': event.preventDefault(); ScrollEngine.toggle(); break;
+            case 'ArrowUp': event.preventDefault(); ScrollEngine.adjustSpeed(1); break;
+            case 'ArrowDown': event.preventDefault(); ScrollEngine.adjustSpeed(-1); break;
+            case 'ArrowLeft': event.preventDefault(); DOM.prompterViewport.scrollTop -= 60; State.currentScrollY = DOM.prompterViewport.scrollTop; break;
+            case 'ArrowRight': event.preventDefault(); DOM.prompterViewport.scrollTop += 60; State.currentScrollY = DOM.prompterViewport.scrollTop; break;
+            case 'Escape': event.preventDefault(); UI.exitPrompterView(); break;
+            case 'm': case 'M':
+              event.preventDefault();
+              State.settings.mirrorMode = !State.settings.mirrorMode;
+              DOM.chkMirror.checked = State.settings.mirrorMode;
+              ScrollEngine.updateTransformStates();
+              Storage.saveAll();
+              Toast.show(`Mirror Mode: ${State.settings.mirrorMode ? 'ON' : 'OFF'}`);
+              break;
+            case 'v': case 'V':
+              event.preventDefault();
+              State.settings.verticalFlip = !State.settings.verticalFlip;
+              DOM.chkVerticalFlip.checked = State.settings.verticalFlip;
+              ScrollEngine.updateTransformStates();
+              Storage.saveAll();
+              Toast.show(`Vertical Flip: ${State.settings.verticalFlip ? 'ON' : 'OFF'}`);
+              break;
+            case 'h': case 'H':
+              event.preventDefault();
+              State.settings.autoHideControls = !State.settings.autoHideControls;
+              DOM.chkAutoHideControls.checked = State.settings.autoHideControls;
+              Storage.saveAll();
+              if (!State.settings.autoHideControls) UI.showCursorAndControls();
+              Toast.show(`Auto-Hide Controls: ${State.settings.autoHideControls ? 'ON' : 'OFF'}`);
+              break;
+            case 'r': case 'R': event.preventDefault(); ScrollEngine.resetPosition(); Toast.show('Position Reset'); break;
+            case 'f': case 'F': event.preventDefault(); FullscreenController.toggle(); break;
+            case '?': event.preventDefault(); Modals.open(DOM.modalShortcuts); break;
+          }
+        } else {
+          if (key === ' ' && activeEl === document.body) { event.preventDefault(); UI.enterPrompterView(); }
+          else if (key === '?') { event.preventDefault(); Modals.open(DOM.modalShortcuts); }
+        }
+      }
+    };
+
+    const MouseEvents = {
+      init() {
+        const viewport = DOM.prompterViewport;
+        viewport.addEventListener('wheel', () => { State.currentScrollY = viewport.scrollTop; ScrollEngine.updateProgressHUD(); }, { passive: true });
+        viewport.addEventListener('mousedown', (e) => this.dragStart(e));
+        window.addEventListener('mousemove', (e) => this.dragMove(e));
+        window.addEventListener('mouseup', () => this.dragEnd());
+      },
+      dragStart(event) {
+        State.isManualDragging = true;
+        State.dragStartY = event.pageY;
+        State.dragStartScrollTop = DOM.prompterViewport.scrollTop;
+        DOM.prompterViewport.style.cursor = 'grabbing';
+      },
+      dragMove(event) {
+        if (!State.isManualDragging) return;
+        DOM.prompterViewport.scrollTop = State.dragStartScrollTop - (event.pageY - State.dragStartY);
+        State.currentScrollY = DOM.prompterViewport.scrollTop;
+        ScrollEngine.updateProgressHUD();
+      },
+      dragEnd() {
+        if (!State.isManualDragging) return;
+        State.isManualDragging = false;
+        DOM.prompterViewport.style.cursor = 'default';
+      }
+    };
+
+    const App = {
+      init() {
+        this.bindEvents();
+        UI.init();
+        Modals.initEvents();
+        Keyboard.init();
+        MouseEvents.init();
+        ScrollEngine.init();
+        this.runStartupAnimation();
+      },
+      bindEvents() {
+        DOM.scriptEditor.addEventListener('input', (e) => {
+          State.scriptText = e.target.value;
+          DOM.autosaveIndicator.classList.add('saving');
+          StatsEngine.update();
+          Storage.saveAll();
+        });
+        DOM.btnStart.addEventListener('click', () => UI.enterPrompterView());
+        DOM.fileImport.addEventListener('change', (e) => FileSystem.importFile(e));
+        DOM.btnExport.addEventListener('click', () => FileSystem.exportFile());
+        DOM.btnClear.addEventListener('click', () => Modals.open(DOM.modalConfirmClear));
+        DOM.btnConfirmClearAction.addEventListener('click', () => {
+          State.scriptText = '';
+          DOM.scriptEditor.value = '';
+          StatsEngine.update();
+          Storage.saveAll();
+          Modals.close(DOM.modalConfirmClear);
+          Toast.show('Script workspace cleared successfully.', 'success');
+        });
+        DOM.btnReset.addEventListener('click', () => Modals.open(DOM.modalConfirmReset));
+        DOM.btnConfirmResetAction.addEventListener('click', () => {
+          localStorage.removeItem('gp_settings');
+          localStorage.removeItem('gp_scroll_speed');
+          State.settings = {
+            fontSize: 'medium', fontFamily: 'Inter', alignment: 'left', lineSpacing: 1.5, letterSpacing: 0,
+            textColor: '#ffffff', backgroundHex: '#0a0a0c', mirrorMode: false, verticalFlip: false,
+            showCueLine: true, autoHideControls: true, autoHideCursor: true, autoFullscreen: true, smoothScroll: true
+          };
+          State.scrollSpeed = 5;
+          UI.hydrateUIControls();
+          Storage.saveAll();
+          Modals.close(DOM.modalConfirmReset);
+          Toast.show('Configuration variables restored.', 'success');
+        });
+
+        DOM.selectFontSize.addEventListener('change', (e) => { State.settings.fontSize = e.target.value; Storage.saveAll(); });
+        DOM.selectFontFamily.addEventListener('change', (e) => { State.settings.fontFamily = e.target.value; Storage.saveAll(); });
+        DOM.alignButtons.forEach(btn => {
+          btn.addEventListener('click', () => {
+            DOM.alignButtons.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            State.settings.alignment = btn.dataset.align;
+            Storage.saveAll();
+          });
+        });
+        DOM.rangeLineSpacing.addEventListener('input', (e) => {
+          const val = parseFloat(e.target.value).toFixed(1);
+          State.settings.lineSpacing = parseFloat(val);
+          DOM.valLineSpacing.textContent = `${val}x`;
+          Storage.saveAll();
+        });
+        DOM.rangeLetterSpacing.addEventListener('input', (e) => {
+          const val = parseFloat(e.target.value).toFixed(1);
+          State.settings.letterSpacing = parseFloat(val);
+          DOM.valLetterSpacing.textContent = `${val}px`;
+          Storage.saveAll();
+        });
+        DOM.rangeScrollSpeed.addEventListener('input', (e) => {
+          State.scrollSpeed = parseInt(e.target.value, 10);
+          DOM.valScrollSpeed.textContent = State.scrollSpeed;
+          DOM.hudSpeed.textContent = State.scrollSpeed;
+          Storage.saveAll();
+        });
+        DOM.inputTextColor.addEventListener('input', (e) => {
+          State.settings.textColor = e.target.value;
+          DOM.lblTextColor.textContent = e.target.value.toUpperCase();
+          Storage.saveAll();
+        });
+        DOM.inputBgColor.addEventListener('input', (e) => {
+          State.settings.backgroundHex = e.target.value;
+          DOM.lblBgColor.textContent = e.target.value.toUpperCase();
+          Storage.saveAll();
+        });
+        DOM.chkMirror.addEventListener('change', (e) => { State.settings.mirrorMode = e.target.checked; Storage.saveAll(); });
+        DOM.chkVerticalFlip.addEventListener('change', (e) => { State.settings.verticalFlip = e.target.checked; Storage.saveAll(); });
+        DOM.chkCueLine.addEventListener('change', (e) => { State.settings.showCueLine = e.target.checked; Storage.saveAll(); });
+        DOM.chkAutoHideControls.addEventListener('change', (e) => { State.settings.autoHideControls = e.target.checked; Storage.saveAll(); });
+        DOM.chkAutoHideCursor.addEventListener('change', (e) => { State.settings.autoHideCursor = e.target.checked; Storage.saveAll(); });
+        DOM.chkAutoFullscreen.addEventListener('change', (e) => { State.settings.autoFullscreen = e.target.checked; Storage.saveAll(); });
+        DOM.chkSmoothScroll.addEventListener('change', (e) => { State.settings.smoothScroll = e.target.checked; Storage.saveAll(); });
+
+        DOM.btnAbout.addEventListener('click', () => Modals.open(DOM.modalAbout));
+        DOM.btnShortcuts.addEventListener('click', () => Modals.open(DOM.modalShortcuts));
+        document.addEventListener('fullscreenchange', () => FullscreenController.handleStateChange());
+        document.addEventListener('webkitfullscreenchange', () => FullscreenController.handleStateChange());
+
+        DOM.pBtnExit.addEventListener('click', () => UI.exitPrompterView());
+        DOM.pBtnSlower.addEventListener('click', () => ScrollEngine.adjustSpeed(-1));
+        DOM.pBtnPlayPause.addEventListener('click', () => ScrollEngine.toggle());
+        DOM.pBtnFaster.addEventListener('click', () => ScrollEngine.adjustSpeed(1));
+        DOM.pBtnReset.addEventListener('click', () => { ScrollEngine.resetPosition(); Toast.show('Position Reset'); });
+        DOM.pBtnMirror.addEventListener('click', () => {
+          State.settings.mirrorMode = !State.settings.mirrorMode;
+          DOM.chkMirror.checked = State.settings.mirrorMode;
+          ScrollEngine.updateTransformStates();
+          Storage.saveAll();
+          Toast.show(`Mirror Mode: ${State.settings.mirrorMode ? 'ON' : 'OFF'}`);
+        });
+        DOM.pBtnFlip.addEventListener('click', () => {
+          State.settings.verticalFlip = !State.settings.verticalFlip;
+          DOM.chkVerticalFlip.checked = State.settings.verticalFlip;
+          ScrollEngine.updateTransformStates();
+          Storage.saveAll();
+          Toast.show(`Vertical Flip: ${State.settings.verticalFlip ? 'ON' : 'OFF'}`);
+        });
+        DOM.pBtnFullscreen.addEventListener('click', () => FullscreenController.toggle());
+        DOM.btnEnterFullscreenFloating.addEventListener('click', () => FullscreenController.toggle());
+        DOM.prompter.addEventListener('mousemove', () => UI.handleMouseMovePrompter());
+      },
+      runStartupAnimation() {
+        let progress = 0;
+        const interval = setInterval(() => {
+          progress += Math.floor(Math.random() * 25) + 15;
+          if (progress >= 100) {
+            progress = 100;
+            clearInterval(interval);
+            setTimeout(() => {
+              DOM.loadingScreen.style.opacity = '0';
+              DOM.loadingScreen.style.visibility = 'hidden';
+              Toast.show('GauraPrompter Online', 'success');
+            }, 300);
+          }
+          DOM.loadingBar.style.width = `${progress}%`;
+        }, 120);
+      }
+    };
+
+    document.addEventListener('DOMContentLoaded', () => App.init());
+  </script>
+</body>
+</html>
